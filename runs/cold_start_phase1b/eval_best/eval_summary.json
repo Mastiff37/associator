@@ -1,0 +1,191 @@
+{
+  "checkpoint": "runs/cold_start_phase1b/best.pt",
+  "step": 850,
+  "scenes_trained": 3400,
+  "threeway_fixed_j": {
+    "cars_covered": 64,
+    "cars_total": 72,
+    "epoch_coverage": 0.877,
+    "purity": 0.6673,
+    "real_accuracy": 0.7107,
+    "real_assigned_rate": 0.9792,
+    "clutter_fp_rate": 0.3045,
+    "clutter_admitted": 826,
+    "clutter_total": 2713,
+    "empty_clean": "10/12",
+    "empty_fp": 20,
+    "fragments": 15,
+    "flagged_cars": 54,
+    "pooled_rts_rms": 1.29659,
+    "oracle_rts_rms": 0.13733,
+    "median_car_rms": 0.31024,
+    "oracle_median_rms": 0.00307,
+    "by_n": {
+      "0": {
+        "covered": "0/0",
+        "purity": 0.0,
+        "fragments": 0,
+        "flagged": 0
+      },
+      "1": {
+        "covered": "12/12",
+        "purity": 0.8808,
+        "fragments": 0,
+        "flagged": 5
+      },
+      "2": {
+        "covered": "24/24",
+        "purity": 0.6596,
+        "fragments": 7,
+        "flagged": 19
+      },
+      "3": {
+        "covered": "28/36",
+        "purity": 0.5912,
+        "fragments": 8,
+        "flagged": 30
+      }
+    }
+  },
+  "threeway_varying_j": {
+    "cars_covered": 35,
+    "cars_total": 36,
+    "epoch_coverage": 0.9511,
+    "purity": 0.6845,
+    "real_accuracy": 0.727,
+    "real_assigned_rate": 0.978,
+    "clutter_fp_rate": 0.355,
+    "clutter_admitted": 405,
+    "clutter_total": 1141,
+    "empty_clean": "6/6",
+    "empty_fp": 0,
+    "fragments": 4,
+    "flagged_cars": 28,
+    "pooled_rts_rms": 0.47293,
+    "oracle_rts_rms": 0.01423,
+    "median_car_rms": 0.1011,
+    "oracle_median_rms": 0.00306,
+    "by_n": {
+      "0": {
+        "covered": "0/0",
+        "purity": 0.0,
+        "fragments": 0,
+        "flagged": 0
+      },
+      "1": {
+        "covered": "6/6",
+        "purity": 0.89,
+        "fragments": 0,
+        "flagged": 1
+      },
+      "2": {
+        "covered": "12/12",
+        "purity": 0.7289,
+        "fragments": 3,
+        "flagged": 12
+      },
+      "3": {
+        "covered": "17/18",
+        "purity": 0.5621,
+        "fragments": 1,
+        "flagged": 15
+      }
+    }
+  },
+  "markov5_fixed_j": {
+    "cars_covered": 66,
+    "cars_total": 72,
+    "epoch_coverage": 0.9077,
+    "purity": 0.6938,
+    "real_accuracy": 0.7266,
+    "real_assigned_rate": 0.9638,
+    "clutter_fp_rate": 0.3337,
+    "clutter_admitted": 972,
+    "clutter_total": 2913,
+    "empty_clean": "12/12",
+    "empty_fp": 0,
+    "fragments": 15,
+    "flagged_cars": 61,
+    "pooled_rts_rms": 1.04726,
+    "oracle_rts_rms": 0.0164,
+    "median_car_rms": 0.18292,
+    "oracle_median_rms": 0.00308,
+    "by_n": {
+      "0": {
+        "covered": "0/0",
+        "purity": 0.0,
+        "fragments": 0,
+        "flagged": 0
+      },
+      "1": {
+        "covered": "12/12",
+        "purity": 0.8868,
+        "fragments": 0,
+        "flagged": 6
+      },
+      "2": {
+        "covered": "24/24",
+        "purity": 0.6814,
+        "fragments": 9,
+        "flagged": 22
+      },
+      "3": {
+        "covered": "30/36",
+        "purity": 0.6315,
+        "fragments": 6,
+        "flagged": 33
+      }
+    }
+  },
+  "markov5_varying_j": {
+    "cars_covered": 32,
+    "cars_total": 36,
+    "epoch_coverage": 0.8828,
+    "purity": 0.6238,
+    "real_accuracy": 0.6586,
+    "real_assigned_rate": 0.9648,
+    "clutter_fp_rate": 0.3226,
+    "clutter_admitted": 473,
+    "clutter_total": 1466,
+    "empty_clean": "6/6",
+    "empty_fp": 0,
+    "fragments": 7,
+    "flagged_cars": 30,
+    "pooled_rts_rms": 0.48777,
+    "oracle_rts_rms": 0.00983,
+    "median_car_rms": 0.26263,
+    "oracle_median_rms": 0.00317,
+    "by_n": {
+      "0": {
+        "covered": "0/0",
+        "purity": 0.0,
+        "fragments": 0,
+        "flagged": 0
+      },
+      "1": {
+        "covered": "6/6",
+        "purity": 0.8588,
+        "fragments": 0,
+        "flagged": 3
+      },
+      "2": {
+        "covered": "12/12",
+        "purity": 0.6951,
+        "fragments": 3,
+        "flagged": 11
+      },
+      "3": {
+        "covered": "14/18",
+        "purity": 0.4989,
+        "fragments": 4,
+        "flagged": 16
+      }
+    }
+  },
+  "plots": [
+    "runs/cold_start_phase1b/eval_best/v2_heldout_turn_measurements.png",
+    "runs/cold_start_phase1b/eval_best/v2_heldout_turn_tracks.png",
+    "runs/cold_start_phase1b/eval_best/v2_markov5_scene_measurements.png",
+    "runs/cold_start_phase1b/eval_best/v2_markov5_scene_tracks.png"
+  ]
+}

@@ -1,0 +1,9 @@
+.venv/
+.agents/
+__pycache__/
+*.py[cod]
+*.tmp
+*.pt.tmp
+*.json.tmp
+.pytest_cache/
+.DS_Store
