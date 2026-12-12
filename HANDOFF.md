@@ -1,6 +1,6 @@
 # Agent Handoff & Playbook — Cold-Start Multi-Sensor Vehicle Association
 
-**Date:** 2026-12-12 | **Directory:** `/home/antigravity/vehicle_association_minimal` | **Status Dashboard:** [STATUS.md](STATUS.md)
+**Date:** 2026-12-12 | **Repo:** `https://github.com/Mastiff37/associator` (`main`, `/home/antigravity/Mastiff37/associator` in fresh cloud VMs; local devbox `/home/antigravity/vehicle_association_minimal`) | **Rules:** [AGENTS.md](AGENTS.md) | **Status Dashboard:** [STATUS.md](STATUS.md)
 
 This document is the complete technical onboarding guide for any receiving agent (internal autonomous sessions or external collaborators such as Codex/Astra). It explains the active checkpoints, strict zero-leakage rules, exact reproduction commands, architecture, benchmark ledger, failed ablations not to repeat, next priorities, and outgoing handoff protocol.
 
@@ -41,14 +41,14 @@ The task is to partition unordered, multi-sensor batches of civilian vehicle lin
    - **NEVER** modify `raw_operator/*`, `baseline.pt`, `motion_family/*` (99 files pinned in `cold_start/e2e_tests/protected_manifest.json`), `README.md`, or `ADDON_README.md`.
    - **NEVER** repeat training scenes or overlap training roots with dev or frozen test roots (`77003, 77004, 88003, 88004, 99003, 99004`). Put all new code in `cold_start/` and outputs in new `runs/` directories.
 5. **Compute Environment & Resumable Chunking:**
-   - The VM has **1 vCPU, 7.8 GiB RAM**, and a ~`600 s` (`10 min`) command timeout. Note the repo root is NOT a git repository.
+   - The VM has **1 vCPU, 7.8 GiB RAM**, and a ~`600 s` (`10 min`) command timeout. The repo is tracked on GitHub at `https://github.com/Mastiff37/associator.git` (branch `main`). Because each new Remote Agent / Automation session boots a fresh cloud VM, commit and `git push origin main` after every completed training chunk and milestone.
    - **Always** use `.venv/bin/python` with `export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MPLBACKEND=Agg` and keep training runs in `--max-minutes 6.5` to `7.2` chunks using atomic `resume.pt` / `best.pt`.
 
 ---
 
 ## 3. 60-Second Verification & Reproduction Commands
 
-Always run from `/home/antigravity/vehicle_association_minimal`:
+Always run from the repository root (`/home/antigravity/Mastiff37/associator` in fresh Project cloud VMs, or `/home/antigravity/vehicle_association_minimal` on the original devbox):
 
 ### A. Environment, Protected Manifest (99/99), & Shipped Smoke Check
 ```bash
@@ -200,3 +200,4 @@ Branch formula: `cold_start.roots.allocate_branch_root(base_root, branch_idx)` =
 3. **Update [STATUS.md](STATUS.md) & [HANDOFF.md](HANDOFF.md):** Update active checkpoint paths + SHA-256 hashes, scorecard numbers, spent roots list, and increment next safe branch roots (`99041 -> 99051`, `110041 -> 110051`).
 4. **Update [PROJECT.md](PROJECT.md)** if any module signature, feature tensor shape, or root constant changed.
 5. **Run Verification Gate Before Handing Off:** Confirm `cold_start/test_*.py` (all pass), `raw_operator/test_*.py` (89/89 pass), and `99/99` files in `cold_start/e2e_tests/protected_manifest.json` remain bitwise intact.
+6. **Commit & Push All Progress to `origin/main`:** Run `git add -A && git commit -m "<summary>" && git push origin main` and verify `git status` is clean so the next cloud VM wakes up with full checkpoints, receipts, plots, and updated markdown handoff docs.

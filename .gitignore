@@ -1,5 +1,5 @@
 .venv/
-.agents/
+.agents/teamwork/
 __pycache__/
 *.py[cod]
 *.tmp

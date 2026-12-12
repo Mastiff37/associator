@@ -1,8 +1,9 @@
 # Cold-Start Multi-Sensor Vehicle Association — Live Status Dashboard
 
-**Updated:** 2026-12-12 | **Workspace:** `/home/antigravity/vehicle_association_minimal` | **Mode:** 100% All-Null Cold-Start (Zero Oracle Seeds, Zero `clutter_shift`, Zero Sensor IDs, Zero Heuristics)
+**Updated:** 2026-12-12 | **Repo:** `https://github.com/Mastiff37/associator` (`main`, `/home/antigravity/Mastiff37/associator` in fresh cloud VMs) | **Mode:** 100% All-Null Cold-Start (Zero Oracle Seeds, Zero `clutter_shift`, Zero Sensor IDs, Zero Heuristics)
 
 ## Quick Navigation
+- **[AGENTS.md](AGENTS.md)** — Auto-loaded rules for remote agents & automations: zero-leakage contract, wake-up / chunk-push persistence loop, verification gates.
 - **[STATUS.md](STATUS.md)** — This live 1-page dashboard: active checkpoints, 6-regime scorecard vs. goals, milestone status, safe next disjoint roots.
 - **[HANDOFF.md](HANDOFF.md)** — Complete cross-agent onboarding & playbook: hard anti-cheating constraints, 60s verification commands, architecture guide, negative ablations, next experiments, outgoing checklist.
 - **[PROJECT.md](PROJECT.md)** — Authoritative system architecture, exact module interface contracts, disjoint root policy, and workspace file map.
@@ -12,6 +13,7 @@
 ## Active Production Checkpoints (100% Cold-Start)
 - **Phase 1 (Pure-ML `(t, z, J, valid)` Only):** `runs/cold_start_phase1d_v3c/best.pt` — `TraceSlotAssociatorV3`, step `540` (`2,160` scenes, root `99031`), `248,978` params, `time_basis=3` Fourier slot queries, 5 active slots (`[0, 2, 3, 5, 7]`), SHA-256 `9c52982a2273ce2ddac54daf504135bdb95bd4d874db19cec292b774e283cc69`.
 - **Phase 2 (Closed-Loop Robust KF / LOO-RTS Refiner):** `runs/cold_start_phase2d/best.pt` — `ClosedLoopKFRefiner`, step `240` (`960` scenes, root `110031`), `50,161` params, 6-pass annealed contamination `[0.30, 0.22, 0.15, 0.10, 0.06, 0.04]`, `pass_cond=True`, `kin_slot=True`, SHA-256 `6bec09e4c34183468477f5e16d7a81c2a403f1a11822974f5cefd46aee7f811b`.
+- **Active In-Progress Run:** None (ready to start Priority 1 on fresh root `99041` / `110041`).
 - **Verified Invariants:** `cold_start/test_*.py` **33/33 PASS** · `raw_operator/test_*.py` **89/89 PASS** · Protected manifest **99/99 intact** · Empty scenes **`48/48` (100% clean)** · Oscillation audit **`0/16` persistent 2-cycles**.
 
 ## Campaign Goals vs. Frozen 6-Regime Held-Out Scorecard (`Phase 1D V3c` → `Phase 2D`)

@@ -2059,6 +2059,7 @@ class TestTier1F9IntegrityHygiene(unittest.TestCase):
             "requirements_training.txt",
             ".venv",
             ".agents",
+            "AGENTS.md",
             "cold_start",
             "runs",
             "PROJECT.md",
