@@ -2063,6 +2063,7 @@ class TestTier1F9IntegrityHygiene(unittest.TestCase):
             "cold_start",
             "runs",
             "PROJECT.md",
+            "PROBLEM.md",
             "STATUS.md",
             "HANDOFF.md",
             "TEST_INFRA.md",

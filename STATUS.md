@@ -3,7 +3,8 @@
 **Updated:** 2026-12-12 | **Repo:** `https://github.com/Mastiff37/associator` (`main`, `/home/antigravity/Mastiff37/associator` in fresh cloud VMs) | **Mode:** 100% All-Null Cold-Start (Zero Oracle Seeds, Zero `clutter_shift`, Zero Sensor IDs, Zero Heuristics)
 
 ## Quick Navigation
-- **[AGENTS.md](AGENTS.md)** — Auto-loaded rules for remote agents & automations: zero-leakage contract, wake-up / chunk-push persistence loop, verification gates.
+- **[PROBLEM.md](PROBLEM.md)** — Core problem statement, success criteria, true constraints, and architectural freedom.
+- **[AGENTS.md](AGENTS.md)** — Auto-loaded rules for remote agents & automations: lease conflict avoidance & persistence loop.
 - **[STATUS.md](STATUS.md)** — This live 1-page dashboard: active checkpoints, 6-regime scorecard vs. goals, milestone status, safe next disjoint roots.
 - **[HANDOFF.md](HANDOFF.md)** — Complete cross-agent onboarding & playbook: hard anti-cheating constraints, 60s verification commands, architecture guide, negative ablations, next experiments, outgoing checklist.
 - **[PROJECT.md](PROJECT.md)** — Authoritative system architecture, exact module interface contracts, disjoint root policy, and workspace file map.
