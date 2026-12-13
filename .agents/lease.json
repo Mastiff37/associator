@@ -1,6 +1,6 @@
 {
-  "holder": null,
-  "heartbeat_utc": null,
+  "holder": "agent-2737dad9",
+  "heartbeat_utc": "2026-12-13T13:01:47Z",
   "ttl_minutes": 30,
-  "task": null
+  "task": "autonomous ML research on Mastiff37/associator"
 }
