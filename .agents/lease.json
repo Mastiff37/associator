@@ -1,6 +1,6 @@
 {
   "holder": "agent-2737dad9",
-  "heartbeat_utc": "2026-12-13T13:42:30Z",
+  "heartbeat_utc": "2026-12-13T13:58:00Z",
   "ttl_minutes": 30,
-  "task": "Phase 1E V4 training on root 99041 (step 126 -> chunk 3)"
+  "task": "Phase 1E-V3d fine-tune on root 99051 + Phase 2E refiner upgrades"
 }
