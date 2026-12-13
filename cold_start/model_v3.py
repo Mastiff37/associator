@@ -644,11 +644,14 @@ def cold_start_loss_v3(
 
 
 def load_phase1_checkpoint(path: str | Path, device: str = "cpu"):
-    """Load either TraceSlotAssociatorV3 or legacy TraceSlotAssociatorV2 checkpoint."""
+    """Load TraceSlotAssociatorV4, TraceSlotAssociatorV3, or legacy TraceSlotAssociatorV2 checkpoint."""
     ck = torch.load(Path(path), map_location=device, weights_only=True)
     cfg = dict(ck["config"])
     arch = cfg.pop("arch", None)
-    if arch == "TraceSlotAssociatorV3" or "window_s" in cfg:
+    if arch == "TraceSlotAssociatorV4":
+        from model_v4 import TraceSlotAssociatorV4
+        model = TraceSlotAssociatorV4(**cfg).to(device).eval()
+    elif arch == "TraceSlotAssociatorV3" or "window_s" in cfg:
         cfg.pop("num_time_anchors", None)
         model = TraceSlotAssociatorV3(**cfg).to(device).eval()
     else:

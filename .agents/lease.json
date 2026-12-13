@@ -1,6 +1,6 @@
 {
   "holder": "agent-2737dad9",
-  "heartbeat_utc": "2026-12-13T13:01:47Z",
+  "heartbeat_utc": "2026-12-13T13:23:00Z",
   "ttl_minutes": 30,
-  "task": "autonomous ML research on Mastiff37/associator"
+  "task": "Phase 1E V4 training on root 99041 (0-6 cars pure-ML associator)"
 }
