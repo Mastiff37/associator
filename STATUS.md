@@ -43,14 +43,14 @@
 | **M3** | Fast analytical vectorized Singer/OU robust bidir KF + Fraser-Potter LOO-RTS | `cold_start/robust_kf_evidence.py` (`<1e-12` vs `expm`, `724 ms` 6-car) | **COMPLETED** |
 | **M4** | Phase 2A (`c=0.20`) & Phase 2B (5-pass annealed `[0.30..0.05]`) Closed-Loop Refiner | `runs/cold_start_phase2_annealed/best.pt` (step 170) | **COMPLETED** |
 | **M3B** | Phase 1D V3c (Slot 0 wake-up + `time_basis=3`) & Phase 2D (6-pass + `pass_cond` + `kin_slot`) | `runs/cold_start_phase1d_v3c/best.pt` + `runs/cold_start_phase2d/best.pt` | **COMPLETED** |
-| **M4B** | Wake Slots 6–7 in Phase 1E (`V3d` from `V3c`) & untangle `t=0..15s` origin crossing knot for `>90%` purity | `cold_start/train_v3d.py` (`99051` in progress; `V4` on `99041` diagnosed) | **IN PROGRESS** |
+| **M4B** | Phase 1E (`V3d` on `99051`) + Phase 2E (`ClosedLoopKFRefinerV2` on `110041`) | `cold_start/phase2e_refiner.py` + `train_phase2e.py` (`110041` in progress) | **IN PROGRESS** |
 | **E2E / M5** | Opaque-box Tiers 1–4 + Tier 5 adversarial audit & whole-project sign-off | `protected_manifest.json` + `tier1_features.py` (Tiers 2–4 pending) | **PARTIAL / PLANNED** |
 
 ## Disjoint Root Quick-Box (NEVER Reuse or Overlap Roots!)
 - **FROZEN Test Roots (read-only eval ONLY):** `77003` (3WAY Fix), `77004` (3WAY Vary-J), `88003` (MKV5 0–3 Fix), `88004` (MKV5 0–3 Vary-J), `99003` (MKV5 0–6 Fix), `99004` (MKV5 0–6 Vary-J).
 - **Dev / Plot Roots (non-training ONLY):** `77002`, `88002`, `99002`, `99005` (plots), `110002` (Phase 2 dev).
-- **SPENT / ALLOCATED Train Roots (DO NOT reuse):** `77001`, `88001`, `99001` (`V3a`), `99011` (`V3b`), `99021` (`P1D-a`), `99031` (`V3c`), `99041` (`V4` 191-step scratch exploration), `99051` (**ALLOCATED**: Phase 1E `V3d`, `runs/cold_start_phase1e_v3d`), `110001` (`P2A`), `110011` (`P2B`), `110021` (`P2C`), `110031` (`P2D`).
-- **NEXT Safe Fresh Train Roots:** **`110041`** (`allocate_branch_root(110001, 4)`) for Phase 2E · **`99061`** (`allocate_branch_root(99001, 6)`) if another Phase 1 branch is ever needed.
+- **SPENT / ALLOCATED Train Roots (DO NOT reuse):** `77001`, `88001`, `99001` (`V3a`), `99011` (`V3b`), `99021` (`P1D-a`), `99031` (`V3c`), `99041` (`V4` 191-step exploration), `99051` (`V3d` Phase 1E), `110001` (`P2A`), `110011` (`P2B`), `110021` (`P2C`), `110031` (`P2D`), `110041` (**ALLOCATED**: Phase 2E `ClosedLoopKFRefinerV2`, `runs/cold_start_phase2e`).
+- **NEXT Safe Fresh Train Roots:** **`110051`** (`allocate_branch_root(110001, 5)`) if another Phase 2 branch is needed · **`99061`** (`allocate_branch_root(99001, 6)`) if another Phase 1 branch is ever needed.
 
 ## Top 3 Next Priorities *(Full Details & CLI Commands in [HANDOFF.md §7](HANDOFF.md))*
 1. **Wake Slots 6–7 in Phase 1E (`root 99041`):** Phase 1D V3c currently uses 5/12 slots (`[0, 2, 3, 5, 7]`), capping initial 6-car separation at 5 slots (`60.4%` cov / `37.9%` pur on `n=6`).

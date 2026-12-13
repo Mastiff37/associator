@@ -154,6 +154,7 @@ def _empty_result(n_reports: int, num_slots: int) -> dict[str, np.ndarray]:
         "E_pair": np.zeros((n_reports, num_slots, 16), dtype=np.float32),
         "E_slot": np.zeros((num_slots, 6), dtype=np.float32),
         "E_slot_kin": np.zeros((num_slots, 2), dtype=np.float32),
+        "E_slot_dir": np.zeros((num_slots, 6), dtype=np.float32),
         "E_ss": np.zeros((num_slots, num_slots, 4), dtype=np.float32),
         "llr_s": np.zeros((n_reports, num_slots), dtype=np.float64),
         "nis_s": np.zeros((n_reports, num_slots), dtype=np.float64),
@@ -205,6 +206,7 @@ def _update_bin_scalar(
     log_ref: float,
     inv_ref_var: float,
     eye6: np.ndarray,
+    robust_df: float = 0.0,
 ) -> None:
     """Commutative pre-bin moment-matched update for scalar (m_i == 1) reports.
 
@@ -229,9 +231,10 @@ def _update_bin_scalar(
         if s_phys < 1e-18:
             s_phys = 1e-18
         v = zi - float(row_h @ xk)
+        d2_m = (v * v) / s_phys
         if contamination > 0.0:
             llr_i = -0.5 * (
-                np.log(s_phys) + (v * v) / s_phys - log_ref - z2_all[ri] * inv_ref_var
+                np.log(s_phys) + d2_m - log_ref - z2_all[ri] * inv_ref_var
             )
             pi_i = float(np.exp(-np.logaddexp(0.0, log_prior_odds - llr_i)))
         else:
@@ -240,7 +243,8 @@ def _update_bin_scalar(
         pi_wsum[ak] += wi
         pi_sum[ak] += wi * pi_i
         if pi_i > 0.0:
-            s_eff = hph + ri_var / wi
+            wi_eff = wi * ((robust_df + 1.0) / (robust_df + max(1.0, d2_m))) if robust_df > 0.0 else wi
+            s_eff = hph + ri_var / wi_eff
             if s_eff < 1e-18:
                 s_eff = 1e-18
             inv_se = 1.0 / s_eff
@@ -274,9 +278,10 @@ def _update_bin_scalar(
             if s_phys < 1e-18:
                 s_phys = 1e-18
             v = zi - float(row_h @ xk)
+            d2_m = (v * v) / s_phys
             if contamination > 0.0:
                 llr_i = -0.5 * (
-                    np.log(s_phys) + (v * v) / s_phys - log_ref - z2_all[ri] * inv_ref_var
+                    np.log(s_phys) + d2_m - log_ref - z2_all[ri] * inv_ref_var
                 )
                 pi_i = float(np.exp(-np.logaddexp(0.0, log_prior_odds - llr_i)))
             else:
@@ -285,7 +290,8 @@ def _update_bin_scalar(
             pi_wsum[ak] += wi
             pi_sum[ak] += wi * pi_i
             if pi_i > 0.0:
-                s_eff = hph + ri_var / wi
+                wi_eff = wi * ((robust_df + 1.0) / (robust_df + max(1.0, d2_m))) if robust_df > 0.0 else wi
+                s_eff = hph + ri_var / wi_eff
                 if s_eff < 1e-18:
                     s_eff = 1e-18
                 inv_se = 1.0 / s_eff
@@ -310,9 +316,10 @@ def _update_bin_scalar(
             hph = np.einsum("ij,ji->i", Hm, PHt)
             s_phys = np.maximum(hph + rm, 1e-18)
             vm = zm - Hm @ xk
+            d2_m = (vm * vm) / s_phys
             if contamination > 0.0:
                 llrs = -0.5 * (
-                    np.log(s_phys) + (vm * vm) / s_phys - log_ref - z2m * inv_ref_var
+                    np.log(s_phys) + d2_m - log_ref - z2m * inv_ref_var
                 )
                 pis = np.exp(-np.logaddexp(0.0, log_prior_odds - llrs))
             else:
@@ -321,7 +328,8 @@ def _update_bin_scalar(
             pi_wsum[ak] += float(ws.sum())
             pi_sum[ak] += float(np.dot(ws, pis))
 
-            g_diag = np.maximum(rm / ws + (1.0 - pis) * hph, 1e-18)
+            ws_eff = ws * ((robust_df + 1.0) / (robust_df + np.maximum(1.0, d2_m))) if robust_df > 0.0 else ws
+            g_diag = np.maximum(rm / ws_eff + (1.0 - pis) * hph, 1e-18)
             pos_mask = pis > 0.0
             if np.any(pos_mask):
                 scale = np.sqrt(pis[pos_mask] / g_diag[pos_mask])
@@ -371,6 +379,7 @@ def _update_bin_general(
     log_ref: float,
     inv_ref_var: float,
     eye6: np.ndarray,
+    robust_df: float = 0.0,
 ) -> None:
     """Commutative pre-bin moment-matched update for ragged multi-row reports."""
     n_upd = len(u_slot)
@@ -403,7 +412,8 @@ def _update_bin_general(
             S_phys[diag_idx, diag_idx] += rdi
             vi = zi - Hi @ xk
 
-            if contamination > 0.0:
+            qf = 0.0
+            if contamination > 0.0 or robust_df > 0.0:
                 if m_i == 1:
                     s00 = float(S_phys[0, 0])
                     if s00 < 1e-18:
@@ -413,10 +423,13 @@ def _update_bin_general(
                 else:
                     _, logdet = np.linalg.slogdet(S_phys)
                     qf = float(vi @ np.linalg.solve(S_phys, vi))
-                llr_i = -0.5 * (
-                    logdet + qf - m_i * log_ref - float(z2_list[ri]) * inv_ref_var
-                )
-                pi_i = float(np.exp(-np.logaddexp(0.0, log_prior_odds - llr_i)))
+                if contamination > 0.0:
+                    llr_i = -0.5 * (
+                        logdet + qf - m_i * log_ref - float(z2_list[ri]) * inv_ref_var
+                    )
+                    pi_i = float(np.exp(-np.logaddexp(0.0, log_prior_odds - llr_i)))
+                else:
+                    pi_i = 1.0
             else:
                 pi_i = 1.0
 
@@ -425,8 +438,9 @@ def _update_bin_general(
             pi_sum[ak] += wi * pi_i
 
             if pi_i > 0.0:
+                wi_eff = wi * ((robust_df + m_i) / (robust_df + max(float(m_i), qf))) if robust_df > 0.0 else wi
                 G_i = (1.0 - pi_i) * HPH
-                G_i[diag_idx, diag_idx] += rdi / wi
+                G_i[diag_idx, diag_idx] += rdi / wi_eff
                 G_i = 0.5 * (G_i + G_i.T)
                 if m_i == 1:
                     g00 = float(G_i[0, 0])
@@ -558,6 +572,7 @@ def compute_robust_kf_evidence(
     weight_gamma: float = 1.0,
     w_min: float = 0.05,
     clutter_scale: float = 1.0,
+    robust_df: float = 0.0,
 ) -> dict[str, np.ndarray]:
     """Compute vectorized robust bidirectional KF + two-filter LOO-RTS evidence.
 
@@ -581,13 +596,14 @@ def compute_robust_kf_evidence(
         Minimum effective weight threshold for 'conf_argmax' / 'soft'.
     clutter_scale : float, default 1.0
         Reference zero-mean Gaussian clutter standard deviation in normalized z units.
+    robust_df : float, default 0.0
+        Optional Student-t IRLS degrees of freedom during KF sweeps (0.0 disables).
 
     Returns
     -------
     dict[str, np.ndarray]
-        Compressed feature tensors E_pair [N, K, 16], E_slot [K, 6], E_ss [K, K, 4]
-        in float32, plus raw float64/bool diagnostic arrays llr_s, nis_s, unc_s, ok_s,
-        llr_f, nis_f, unc_f, ok_f, llr_b, nis_b, unc_b, ok_b, d2_fb.
+        Compressed feature tensors E_pair [N, K, 16], E_slot [K, 6], E_slot_kin [K, 2],
+        E_slot_dir [K, 6], E_ss [K, K, 4] in float32, plus raw float64/bool arrays.
     """
     n_reports = len(reports)
     if len(sigmas) != n_reports:
@@ -615,6 +631,9 @@ def compute_robust_kf_evidence(
     clutter_scale = float(clutter_scale)
     if not np.isfinite(clutter_scale) or clutter_scale <= 0.0:
         raise ValueError("clutter_scale must be finite and positive")
+    robust_df = float(robust_df)
+    if not np.isfinite(robust_df) or robust_df < 0.0:
+        raise ValueError("robust_df must be finite and non-negative")
 
     if n_reports == 0:
         return _empty_result(0, num_slots)
@@ -820,6 +839,7 @@ def compute_robust_kf_evidence(
                     upd_rep[s0:s1], upd_slot[s0:s1], upd_w[s0:s1],
                     H_all, z_all, z2_all, r_all,
                     contamination, log_prior_odds, log_ref, inv_ref_var, eye6,
+                    robust_df,
                 )
             else:
                 _update_bin_general(
@@ -827,6 +847,7 @@ def compute_robust_kf_evidence(
                     upd_rep[s0:s1], upd_slot[s0:s1], upd_w[s0:s1],
                     H_list, z_list, z2_list, r_diag_list,
                     contamination, log_prior_odds, log_ref, inv_ref_var, eye6,
+                    robust_df,
                 )
 
         if b < n_bins - 1:
@@ -859,6 +880,7 @@ def compute_robust_kf_evidence(
                     upd_rep[s0:s1], upd_slot[s0:s1], upd_w[s0:s1],
                     H_all, z_all, z2_all, r_all,
                     contamination, log_prior_odds, log_ref, inv_ref_var, eye6,
+                    robust_df,
                 )
             else:
                 _update_bin_general(
@@ -866,6 +888,7 @@ def compute_robust_kf_evidence(
                     upd_rep[s0:s1], upd_slot[s0:s1], upd_w[s0:s1],
                     H_list, z_list, z2_list, r_diag_list,
                     contamination, log_prior_odds, log_ref, inv_ref_var, eye6,
+                    robust_df,
                 )
 
         if b > 0:
@@ -1061,9 +1084,10 @@ def compute_robust_kf_evidence(
     valid_gain = ok_s & own_ok[:, None]
     E_pair[:, :, 15] = np.where(valid_gain, _c_llr(llr_s - own_llr[:, None]), 0.0)
 
-    # Assemble E_slot [K, 6] and E_slot_kin [K, 2] (float32)
+    # Assemble E_slot [K, 6], E_slot_kin [K, 2], and E_slot_dir [K, 6] (float32)
     E_slot = res_out["E_slot"]
     E_slot_kin = res_out["E_slot_kin"]
+    E_slot_dir = res_out["E_slot_dir"]
     vel_ref = float(np.sqrt(max(float(Sigma[0, 2, 2]), 1e-8)))
     acc_ref = float(np.sqrt(max(float(Sigma[0, 4, 4]), 1e-8)))
     t_scene = float(t_bins[-1] - t_bins[0])
@@ -1081,13 +1105,27 @@ def compute_robust_kf_evidence(
 
         E_slot[k, 0] = 1.0
         E_slot[k, 1] = np.float32(np.log1p(eff_cnt) / 5.0)
-        mean_pi = 0.5 * (pi_f_sum[a] + pi_b_sum[a]) / eff_cnt if eff_cnt > 0.0 else 0.0
+        pi_f_mean = pi_f_sum[a] / max(pi_f_wsum[a], 1e-9) if eff_cnt > 0.0 else 0.0
+        pi_b_mean = pi_b_sum[a] / max(pi_b_wsum[a], 1e-9) if eff_cnt > 0.0 else 0.0
+        mean_pi = 0.5 * (pi_f_mean + pi_b_mean)
         E_slot[k, 2] = np.float32(np.clip(mean_pi, 0.0, 1.0))
+        E_slot_dir[k, 2] = np.float32(np.clip(pi_f_mean, 0.0, 1.0))
+        E_slot_dir[k, 3] = np.float32(np.clip(pi_b_mean, 0.0, 1.0))
 
         m_own = pos_w & ok_s_a[:, a]
         if np.any(m_own):
             med_nis = float(np.median(nis_s_a[m_own, a]))
             E_slot[k, 3] = np.float32(np.log1p(np.clip(med_nis, 0.0, 1e6)) / 3.0)
+
+        m_own_f = pos_w & ok_f_a[:, a]
+        if np.any(m_own_f):
+            E_slot_dir[k, 0] = np.float32(_c_nis(float(np.median(nis_f_a[m_own_f, a]))))
+            E_slot_dir[k, 4] = np.float32(_c_llr(float(np.median(llr_f_a[m_own_f, a]))))
+
+        m_own_b = pos_w & ok_b_a[:, a]
+        if np.any(m_own_b):
+            E_slot_dir[k, 1] = np.float32(_c_nis(float(np.median(nis_b_a[m_own_b, a]))))
+            E_slot_dir[k, 5] = np.float32(_c_llr(float(np.median(llr_b_a[m_own_b, a]))))
 
         both_a = ok_f_store[:, a] & ok_b_store[:, a]
         if np.any(both_a):
@@ -1109,6 +1147,9 @@ def compute_robust_kf_evidence(
     E_ss = res_out["E_ss"]
     ss_idx = np.unique(np.linspace(0, n_bins - 1, min(n_bins, 64), dtype=int))
     t_ss = t_bins[ss_idx]
+    t_min_sc = float(t_bins[0])
+    t_span_sc = max(1e-9, float(t_bins[-1] - t_min_sc))
+    seam_ss = (t_ss - t_min_sc) >= 0.18 * t_span_sc
 
     env_s = (t_ss[:, None] >= (t_first[None, :] - tau_f)) & (t_ss[:, None] <= (t_last[None, :] + tau_f))
     env_f = t_ss[:, None] <= (t_last[None, :] + 2.0 * tau_f)
@@ -1148,13 +1189,16 @@ def compute_robust_kf_evidence(
                 E_ss[k2, k1, 0] = sim_val
 
     # Channel 1: fwd_to_bwd_stitch & Channel 2: exact transpose bwd_to_fwd_stitch
+    # Evaluated with median over interior seam (t - t0 >= 0.18*span) to avoid t=0 spawn-knot saturation.
     both_ss = ok_f_store[ss_idx] & ok_b_store[ss_idx]
     d2_ss = d2_fb_bin[ss_idx]
     for a in range(n_active):
-        if np.any(both_ss[:, a]):
-            min_d2 = float(np.min(d2_ss[both_ss[:, a], a]))
+        both_seam = both_ss[:, a] & seam_ss
+        use_mask = both_seam if np.any(both_seam) else both_ss[:, a]
+        if np.any(use_mask):
+            med_d2 = float(np.median(d2_ss[use_mask, a]))
             k = int(active_slots[a])
-            E_ss[k, k, 1] = np.float32(1.0 / (1.0 + min(min_d2, 1e6) / 12.0))
+            E_ss[k, k, 1] = np.float32(1.0 / (1.0 + min(med_d2, 1e6) / 12.0))
 
     if n_active >= 2:
         xf_ss = xf_store[ss_idx]
@@ -1165,7 +1209,10 @@ def compute_robust_kf_evidence(
         ok_b_ss = ok_b_store[ss_idx] & env_b
         g1, g2 = np.nonzero(~np.eye(n_active, dtype=bool))
         valid1 = ok_f_ss[:, g1] & ok_b_ss[:, g2]
-        vb1, vp1 = np.nonzero(valid1)
+        valid1_seam = valid1 & seam_ss[:, None]
+        has_seam = np.any(valid1_seam, axis=0)
+        valid1_use = np.where(has_seam[None, :], valid1_seam, valid1)
+        vb1, vp1 = np.nonzero(valid1_use)
         if len(vb1) > 0:
             a1 = g1[vp1]
             a2 = g2[vp1]
@@ -1176,13 +1223,17 @@ def compute_robust_kf_evidence(
             Psum1[:, diag6, diag6] += 1e-12
             sol1 = np.linalg.solve(Psum1, dx1[..., None])[..., 0]
             d2_1 = np.maximum(0.0, np.einsum("ni,ni->n", dx1, sol1))
-            min_d2_arr = np.full(len(g1), np.inf, dtype=np.float64)
-            np.minimum.at(min_d2_arr, vp1, d2_1)
-            fin = np.isfinite(min_d2_arr)
-            if np.any(fin):
-                idx_fin = np.flatnonzero(fin)
-                vals = (1.0 / (1.0 + np.minimum(min_d2_arr[idx_fin], 1e6) / 12.0)).astype(np.float32)
-                E_ss[active_slots[g1[idx_fin]], active_slots[g2[idx_fin]], 1] = vals
+
+            order1 = np.argsort(vp1, kind="mergesort")
+            vp1_s = vp1[order1]
+            d2_1_s = d2_1[order1]
+            uniq_1, st1 = np.unique(vp1_s, return_index=True)
+            en1 = np.append(st1[1:], len(vp1_s))
+            for u_p, st, en in zip(uniq_1, st1, en1):
+                med_d2 = float(np.median(d2_1_s[st:en]))
+                E_ss[active_slots[g1[u_p]], active_slots[g2[u_p]], 1] = np.float32(
+                    1.0 / (1.0 + min(med_d2, 1e6) / 12.0)
+                )
 
     E_ss[:, :, 2] = E_ss[:, :, 1].T
 
