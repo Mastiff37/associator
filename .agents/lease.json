@@ -1,6 +1,6 @@
 {
   "holder": "agent-2737dad9",
-  "heartbeat_utc": "2026-12-13T15:02:30Z",
+  "heartbeat_utc": "2026-12-13T15:11:00Z",
   "ttl_minutes": 30,
-  "task": "Phase 2E-v2 training (ClosedLoopKFRefinerV2 fixed birth+cscale=1.0 on root 110051)"
+  "task": "Phase 2E-v2 Chunk 2 (step 62->130 on root 110051)"
 }
