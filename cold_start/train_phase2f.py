@@ -134,9 +134,9 @@ def evaluate_dev(
             detach_phase1=True,
         )["pred"]
 
-    r3 = evaluate_predictions_bank(b_3w, predict_fn, oracles=o_3w)
-    rm = evaluate_predictions_bank(b_mk, predict_fn, oracles=o_mk)
-    rv = evaluate_predictions_bank(b_vj, predict_fn, oracles=o_vj)
+    r3 = evaluate_predictions_bank(o_3w, predict_fn)
+    rm = evaluate_predictions_bank(o_mk, predict_fn)
+    rv = evaluate_predictions_bank(o_vj, predict_fn)
 
     s3 = dev_score(r3)
     sm = dev_score(rm)

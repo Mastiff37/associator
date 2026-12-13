@@ -22,6 +22,7 @@ from maneuver import MOTION
 from markov_scene import MARKOV_EVAL_MOTION, markov_scene
 from model_v3 import load_phase1_checkpoint
 from phase2e_refiner import load_phase2_checkpoint, run_phase2e_pipeline
+from phase2f_refiner import load_phase2f_checkpoint, run_phase2f_pipeline
 from plot_checkin import plot_scene_checkin
 from roots import (
     PLOT_DOMAIN,
@@ -46,7 +47,7 @@ def _logits_to_pred(logits: torch.Tensor) -> np.ndarray:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(description="Evaluate Phase 2E ClosedLoopKFRefinerV2 on 6 frozen test regimes")
+    p = argparse.ArgumentParser(description="Evaluate Phase 2E/2F Refiner on 6 frozen test regimes")
     p.add_argument("phase2_checkpoint", type=Path)
     p.add_argument("out_dir", type=Path)
     p.add_argument("--phase1", type=Path, default=None)
@@ -57,7 +58,15 @@ def main() -> None:
     torch.set_num_threads(1)
     args.out_dir.mkdir(parents=True, exist_ok=True)
 
-    refiner, ck2 = load_phase2_checkpoint(args.phase2_checkpoint)
+    ck_raw = torch.load(args.phase2_checkpoint, map_location="cpu", weights_only=True)
+    arch = ck_raw.get("config", {}).get("arch", "ClosedLoopKFRefinerV2")
+    if arch == "ClosedLoopKFRefinerV3":
+        refiner, ck2 = load_phase2f_checkpoint(args.phase2_checkpoint)
+        run_pipe = run_phase2f_pipeline
+    else:
+        refiner, ck2 = load_phase2_checkpoint(args.phase2_checkpoint)
+        run_pipe = run_phase2e_pipeline
+
     p1_path = args.phase1 if args.phase1 is not None else Path(ck2["phase1_checkpoint"])
     p1_model, _ = load_phase1_checkpoint(p1_path)
 
@@ -71,7 +80,7 @@ def main() -> None:
     @torch.inference_mode()
     def predict_fn(data, motion):
         reports, raw, _, _, _, _, sigmas, _ = data
-        res = run_phase2e_pipeline(
+        res = run_pipe(
             p1_model,
             refiner,
             reports,
@@ -118,7 +127,7 @@ def main() -> None:
     with torch.inference_mode():
         for _, d, motion in regimes[4][1][:16]:
             reports, raw, _, _, _, _, sigmas, _ = d
-            out6 = run_phase2e_pipeline(
+            out6 = run_pipe(
                 p1_model,
                 refiner,
                 reports,
@@ -143,17 +152,18 @@ def main() -> None:
     )
     print("6-pass oscillation audit:", osc, flush=True)
 
-    # Render 3-column visual check-in plots (Input All-Null | Phase 1 | Phase 2E) + 2D RTS tracks
+    # Render 3-column visual check-in plots (Input All-Null | Phase 1 | Phase 2) + 2D RTS tracks
     plot_root = args.plot_dir if args.plot_dir is not None else args.out_dir
     plot_root.mkdir(parents=True, exist_ok=True)
     plot_files = []
+    ver_tag = "Phase 2F" if arch == "ClosedLoopKFRefinerV3" else "Phase 2E"
 
     def render_case(d, motion, stem, title):
         reports, raw, _, _, _, _, sigmas, _ = d
         with torch.inference_mode():
             p1_lg = p1_model(raw)
             pred_p1 = _logits_to_pred(p1_lg)
-            out = run_phase2e_pipeline(
+            out = run_pipe(
                 p1_model,
                 refiner,
                 reports,
@@ -170,25 +180,25 @@ def main() -> None:
         )
         plot_files.extend([str(m_p), str(t_p)])
 
-    render_case(scene(338664699640046395, 0.15), MOTION, "p2_3way_turn", "Phase 2E Cold-Start · 3WAY 3-Car Turn")
+    render_case(scene(338664699640046395, 0.15), MOTION, "p2_3way_turn", f"{ver_tag} Cold-Start · 3WAY 3-Car Turn")
     render_case(
         markov_scene(88003, n_cars=3, varying_j=False),
         MARKOV_EVAL_MOTION,
         "p2_markov5_3car",
-        "Phase 2E Cold-Start · Markov5 3-Car (seed 88003)",
+        f"{ver_tag} Cold-Start · Markov5 3-Car (seed 88003)",
     )
     plot_seeds = draw(PLOT_MARKOV06_ROOT, PLOT_DOMAIN, 0, 8)
     render_case(
         markov_scene(plot_seeds[5], n_cars=5, varying_j=True),
         MARKOV_EVAL_MOTION,
         "p2_markov5_5car_varyj",
-        "Phase 2E Cold-Start · Markov5 5-Car Varying-J",
+        f"{ver_tag} Cold-Start · Markov5 5-Car Varying-J",
     )
     render_case(
         markov_scene(plot_seeds[6], n_cars=6, varying_j=False),
         MARKOV_EVAL_MOTION,
         "p2_markov5_6car_fixed",
-        "Phase 2E Cold-Start · Markov5 6-Car Fixed-J",
+        f"{ver_tag} Cold-Start · Markov5 6-Car Fixed-J",
     )
 
     summary = dict(
