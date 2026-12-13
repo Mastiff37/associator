@@ -1,6 +1,6 @@
 {
   "holder": "agent-2737dad9",
-  "heartbeat_utc": "2026-12-13T16:12:13Z",
+  "heartbeat_utc": "2026-12-13T16:19:26Z",
   "ttl_minutes": 30,
-  "task": "Phase 2F-v2 Chunk 2 (step 51->110, root 110071, best=7.4996)"
+  "task": "Phase 2F-v2 Chunk 2 (step=113, best=8.3157); diagnosing gap vs P2E-v2/P2D"
 }
