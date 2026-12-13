@@ -1,6 +1,6 @@
 {
   "holder": "agent-2737dad9",
-  "heartbeat_utc": "2026-12-13T16:19:26Z",
+  "heartbeat_utc": "2026-12-13T16:29:24Z",
   "ttl_minutes": 30,
-  "task": "Phase 2F-v2 Chunk 2 (step=113, best=8.3157); diagnosing gap vs P2E-v2/P2D"
+  "task": "Phase 1F (V3e) Chunk 1 on root 99061: wake 8+ active slots + prop_attn supervision"
 }
