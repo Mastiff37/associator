@@ -95,6 +95,7 @@ class ClosedLoopKFRefinerV2(nn.Module):
         nn.init.zeros_(self.pair_out.bias)
 
         # Equivariant empty-slot multi-orphan birth head (10 channels)
+        self.birth_scale = nn.Parameter(torch.tensor(2.5))
         self.birth_mlp = nn.Sequential(
             nn.Linear(10, 32),
             nn.SiLU(),
@@ -195,7 +196,8 @@ class ClosedLoopKFRefinerV2(nn.Module):
         logits_prev: torch.Tensor,
         inc_cnt: torch.Tensor,
         has_kf: torch.Tensor,
-    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        prop_attn: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Equivariantly assign K distinct uncovered residual modes to empty slots."""
         n, k = probs_prev.shape[0], probs_prev.shape[1] - 1
         device, dtype = h.device, h.dtype
@@ -205,20 +207,16 @@ class ClosedLoopKFRefinerV2(nn.Module):
         orphan_h_slot = global_orph_h[None, :].expand(k, -1).clone()
         orphan_compat = torch.zeros((n, k), device=device, dtype=dtype)
         orphan_mass = torch.zeros((k,), device=device, dtype=dtype)
+        orphan_gate = torch.zeros((k,), device=device, dtype=dtype)
 
         if not bool(is_empty.any().item()):
-            return orphan_h_slot, orphan_compat, orphan_mass, is_empty
+            return orphan_h_slot, orphan_compat, orphan_mass, orphan_gate, is_empty
 
         if aff_emb is None:
             u_aff = F.normalize(h, dim=-1, eps=1e-6)
-            sc_a = 4.0
-            bi_a = -0.5
         else:
             u_aff = F.normalize(aff_emb.to(device=device, dtype=dtype), dim=-1, eps=1e-6)
-            sc_a = float(aff_scale)
-            bi_a = float(aff_bias)
 
-        # Equivariant canonical rank across empty slots (highest-margin empty slot gets mode 0)
         soft_mass = probs_prev[:, :-1].sum(dim=0)
         slot_key = (
             inc_cnt.to(dtype)
@@ -232,8 +230,14 @@ class ClosedLoopKFRefinerV2(nn.Module):
         n_empty = int(is_empty.sum().item())
 
         w_o = orphan_score * p_real_p1
-        aff_mat = torch.sigmoid(sc_a * (u_aff @ u_aff.T) + bi_a)
-        density_o = w_o * (aff_mat @ w_o)
+        cos_mat = u_aff @ u_aff.T
+        if prop_attn is not None and prop_attn.shape[-1] == n:
+            pa = prop_attn.mean(dim=0)
+            psym = 0.5 * (pa + pa.T)
+            density_o = w_o * ((cos_mat > 0.35).to(dtype) @ w_o + 5.0 * (psym @ w_o))
+        else:
+            psym = None
+            density_o = w_o * ((cos_mat > 0.35).to(dtype) @ w_o)
         h_energy = torch.sigmoid((h * h).mean(dim=-1) - 1.0)
         uncov_o = torch.ones((n,), device=device, dtype=dtype)
 
@@ -243,18 +247,24 @@ class ClosedLoopKFRefinerV2(nn.Module):
             sc_r = (density_o + tie_brk) * uncov_o.square()
             sc_std = sc_r.std().clamp_min(1e-4)
             sc_norm = (sc_r - sc_r.amax()) / sc_std
-            a_r = (30.0 * sc_norm).softmax(dim=0)
+            a_r = (25.0 * sc_norm).softmax(dim=0)
             u_r = F.normalize(a_r @ u_aff, dim=-1, eps=1e-6)
-            p_sim_r = torch.sigmoid(sc_a * (u_aff @ u_r) + bi_a)
-            m_r = w_o * uncov_o * p_sim_r.square()
+            cos_r = u_aff @ u_r
+            sim = ((cos_r - 0.35) / 0.55).clamp(0.0, 1.0)
+            if psym is not None:
+                psim_r = psym @ a_r
+                psim_r = (psim_r / psim_r.amax().clamp_min(1e-6) * 2.0).clamp(0.0, 1.0)
+                sim = torch.maximum(sim, psim_r)
+            m_r = w_o * uncov_o * sim.square()
             m_sum = m_r.sum()
+            gate_r = torch.sigmoid(0.35 * (m_sum - 8.0))
             orphan_h_slot[slot_k] = (m_r[:, None] * h).sum(dim=0) / m_sum.clamp_min(1e-4)
             orphan_compat[:, slot_k] = m_r
             orphan_mass[slot_k] = torch.log1p(m_sum) / 5.0
-            cov_up = ((p_sim_r - 0.55) / 0.45).clamp(0.0, 1.0)
-            uncov_o = uncov_o * (1.0 - cov_up)
+            orphan_gate[slot_k] = gate_r
+            uncov_o = uncov_o * (1.0 - sim)
 
-        return orphan_h_slot, orphan_compat, orphan_mass, is_empty
+        return orphan_h_slot, orphan_compat, orphan_mass, orphan_gate, is_empty
 
     def step(
         self,
@@ -389,8 +399,18 @@ class ClosedLoopKFRefinerV2(nn.Module):
         inc_cnt = is_inc_track.sum(dim=0)
         has_kf = e_slot[:, 0] > 0.5
         empty_soft = torch.maximum(1.0 - e_slot[:, 0], torch.sigmoid(3.0 - inc_cnt))
-        orphan_h_slot, orphan_compat, orphan_mass, is_empty_bool = self._multi_orphan_targets(
-            h, aff_emb, aff_scale, aff_bias, orphan_score, p_real_p1, probs_prev, logits_prev, inc_cnt, has_kf
+        orphan_h_slot, orphan_compat, orphan_mass, orphan_gate, _ = self._multi_orphan_targets(
+            h,
+            aff_emb,
+            aff_scale,
+            aff_bias,
+            orphan_score,
+            p_real_p1,
+            probs_prev,
+            logits_prev,
+            inc_cnt,
+            has_kf,
+            prop_attn=prop_attn,
         )
 
         # Step A: Slot state encoding + edge-biased K x K attention
@@ -474,13 +494,12 @@ class ClosedLoopKFRefinerV2(nn.Module):
             ),
             dim=-1,
         )
-        birth_delta = empty_soft[None, :] * self.birth_mlp(birth_in).squeeze(-1)
-        eff_prev_track = torch.where(
-            is_empty_bool[None, :],
-            torch.maximum(logp_prev[:, :-1], torch.full_like(logp_prev[:, :-1], -4.5)),
-            logp_prev[:, :-1],
+        birth_delta = (
+            empty_soft[None, :]
+            * orphan_gate[None, :]
+            * (self.birth_scale * orphan_compat + self.birth_mlp(birth_in).squeeze(-1))
         )
-        cand_track = eff_prev_track + delta_track + birth_delta
+        cand_track = logp_prev[:, :-1] + delta_track + birth_delta
 
         # Step C: Calibrated directional clutter head
         best_track_val = cand_track.amax(dim=-1, keepdim=True)
@@ -551,7 +570,7 @@ class ClosedLoopKFRefinerV2(nn.Module):
         cand = torch.cat((cand_track, cand_clutter), dim=-1)
 
         # Residual gate (slightly stronger blend on high-confidence KF OR empty-slot birth)
-        max_birth = (empty_soft[None, :] * orphan_compat).amax(dim=-1)
+        max_birth = (empty_soft[None, :] * orphan_gate[None, :] * orphan_compat).amax(dim=-1)
         gate_in = torch.stack(
             (
                 any_ok.to(dtype),
@@ -564,8 +583,7 @@ class ClosedLoopKFRefinerV2(nn.Module):
             dim=-1,
         )
         gate = torch.sigmoid(self.keep_gate(gate_in))
-        base_logits = torch.cat((eff_prev_track, logp_prev[:, -1:]), dim=-1)
-        logits_next = (1.0 - gate) * base_logits + gate * cand
+        logits_next = (1.0 - gate) * logits_prev + gate * cand
         return logits_next - logits_next.logsumexp(dim=-1, keepdim=True)
 
 
@@ -616,8 +634,8 @@ def run_phase2e_pipeline(
         weight_mode="conf_argmax",
         weight_gamma=1.5,
         w_min=0.05,
-        clutter_scale=1.5,
-        robust_df=4.0,
+        clutter_scale=1.0,
+        robust_df=0.0,
     )
     if kf_kwargs:
         base_kw.update(kf_kwargs)

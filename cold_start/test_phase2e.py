@@ -95,10 +95,11 @@ class TestPhase2ERefiner(unittest.TestCase):
         inc_cnt[0] = 20
         has_kf = torch.zeros(k, dtype=torch.bool)
         has_kf[0] = True
-        oh, oc, om, is_emp = self.p2._multi_orphan_targets(
+        oh, oc, om, og, is_emp = self.p2._multi_orphan_targets(
             h, aff, 8.0, -1.0, orphan_score, p_real, probs_prev, logits_prev, inc_cnt, has_kf
         )
         self.assertTrue(bool(is_emp[1] and is_emp[2]))
+        self.assertGreater(float(og[1]), 0.8)
         # Mode assigned to slot 1 vs slot 2 must target distinct clusters!
         diff_modes = (oh[1] - oh[2]).abs().max().item()
         self.assertGreater(diff_modes, 0.2, "Multi-orphan modes should be distinct across empty slots")

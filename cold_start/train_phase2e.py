@@ -45,8 +45,8 @@ DEFAULT_KF_KWARGS = {
     "weight_mode": "conf_argmax",
     "weight_gamma": 1.5,
     "w_min": 0.05,
-    "clutter_scale": 1.5,
-    "robust_df": 4.0,
+    "clutter_scale": 1.0,
+    "robust_df": 0.0,
 }
 
 
