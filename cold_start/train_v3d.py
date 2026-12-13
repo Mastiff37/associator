@@ -189,7 +189,10 @@ def main():
 
     if resume_path.exists():
         ckpt = torch.load(resume_path, map_location="cpu", weights_only=False)
-        model, cfg = load_phase1_checkpoint(resume_path)
+        cfg = dict(ckpt["config"])
+        cfg_model = {k: v for k, v in cfg.items() if k not in ("arch", "num_time_anchors")}
+        model = TraceSlotAssociatorV3(**cfg_model)
+        model.load_state_dict(ckpt["model"])
         optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
         optimizer.load_state_dict(ckpt["optimizer"])
         scheduler = build_scheduler(optimizer, args.total_steps, args.warmup_steps)
@@ -200,7 +203,8 @@ def main():
         elapsed_prev = float(ckpt["elapsed_sec"])
         print(f"Resumed Phase 1E-V3d from {resume_path} at step={step} best={best_score:.4f}", flush=True)
     else:
-        model, cfg = load_phase1_checkpoint(args.init_from)
+        model, init_ck = load_phase1_checkpoint(args.init_from)
+        cfg = dict(init_ck["config"])
         if args.wake_slots:
             wake_slots_4_6(model, seed=7)
         optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
