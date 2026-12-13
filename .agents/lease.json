@@ -1,6 +1,6 @@
 {
   "holder": "agent-2737dad9",
-  "heartbeat_utc": "2026-12-13T16:42:00Z",
+  "heartbeat_utc": "2026-12-13T16:51:30Z",
   "ttl_minutes": 30,
-  "task": "Phase 2G (ClosedLoopKFRefinerV2Plus) on root 110081: warm-start P2E-v2 + localized birth_anchor + coherent dir + 8p"
+  "task": "Phase 2G Chunk 1 (step=41, dev=9.1198) done on root 110081; diagnosing trajectory"
 }
