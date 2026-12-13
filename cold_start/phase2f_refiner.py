@@ -33,8 +33,8 @@ class ClosedLoopKFRefinerV3(nn.Module):
         prop_heads: int = 6,
         d_slot: int = 56,
         slot_heads: int = 4,
-        birth_scale_init: float = 2.6,
-        birth_margin_init: float = 1.0,
+        birth_scale_init: float = 2.8,
+        birth_margin_init: float = 1.45,
     ):
         super().__init__()
         self.d_model = int(d_model)
@@ -47,11 +47,11 @@ class ClosedLoopKFRefinerV3(nn.Module):
         self.birth_scale = nn.Parameter(torch.tensor(float(birth_scale_init)))
         self.birth_margin = nn.Parameter(torch.tensor(float(birth_margin_init)))
         self.orphan_gate_w = nn.Parameter(torch.tensor(0.45))
-        self.orphan_gate_b = nn.Parameter(torch.tensor(-5.4))  # 0.45 * (12 - m_sum) -> ~12 pts midpoint
+        self.orphan_gate_b = nn.Parameter(torch.tensor(-5.4))  # ~12 pts midpoint
 
         self.expl_scale = nn.Parameter(torch.tensor(1.0))
         self.expl_bias = nn.Parameter(torch.tensor(0.5))
-        self.expl_supp = nn.Parameter(torch.tensor(2.0))  # sigmoid(2.0) ≈ 0.88 downweight on already-fit pts
+        self.expl_supp = nn.Parameter(torch.tensor(2.0))
 
         # Coherent forward/backward direction selector + stitch agreement gate
         self.dir_prior_w = nn.Parameter(torch.tensor([2.0, 0.6, -0.5]))  # [pi_dir, med_llr_dir, med_nis_dir]
@@ -73,9 +73,9 @@ class ClosedLoopKFRefinerV3(nn.Module):
         nn.init.zeros_(self.stitch_gate_mlp[-1].weight)
         nn.init.zeros_(self.stitch_gate_mlp[-1].bias)
 
-        self.kf_direct_gain = nn.Parameter(torch.tensor(0.40))
-        self.chimera_min_gain = nn.Parameter(torch.tensor(0.25))
-        self.clut_kf_gain = nn.Parameter(torch.tensor(0.22))
+        self.kf_direct_gain = nn.Parameter(torch.tensor(0.0))
+        self.chimera_min_gain = nn.Parameter(torch.tensor(0.0))
+        self.clut_kf_gain = nn.Parameter(torch.tensor(0.0))
 
         # Slot state encoder:
         # [slot_h (d_model), orphan_h (d_model), p1_res_h (d_model), E_slot(6), E_slot_kin(2), E_slot_dir(6), E_ss_self(4), dup_dom(1), pass_ctx(2)]
@@ -226,7 +226,7 @@ class ClosedLoopKFRefinerV3(nn.Module):
         else:
             prop_rel = cos_pos
 
-        sim_mat = (0.85 * cos_pos + 0.15 * prop_rel).clamp(0.0, 1.0)
+        sim_mat = (0.50 * cos_pos + 0.50 * prop_rel).clamp(0.0, 1.0)
         sim_sq = sim_mat * sim_mat
 
         w_o = orphan_score.clamp(0.0, 1.0)
@@ -526,13 +526,13 @@ class ClosedLoopKFRefinerV3(nn.Module):
             ],
             dim=-1,
         )  # [N, K, 7]
-        keep_prev = 0.45 + 0.50 * torch.sigmoid(self.keep_gate(keep_in).squeeze(-1))  # [N, K]
-        keep_clut = 0.55 + 0.40 * torch.sigmoid(self.clut_keep_logit)
+        delta_gate = 0.50 + 0.70 * torch.sigmoid(self.keep_gate(keep_in).squeeze(-1))  # [N, K] in (0.5, 1.2)
+        clut_gate = 0.50 + 0.70 * torch.sigmoid(self.clut_keep_logit)
 
-        delta_track = pair_delta + kf_direct + prop_trk
-        cand_clut = keep_clut * logp_prev[:, -1] + clut_mlp_delta + clut_kf_delta + prop_cl
+        delta_track = delta_gate * (pair_delta + kf_direct + prop_trk)
+        cand_clut = logp_prev[:, -1] + clut_gate * (clut_mlp_delta + clut_kf_delta + prop_cl)
 
-        # Equivariant clutter-anchored multi-orphan birth!
+        # Equivariant clutter-anchored multi-orphan birth
         birth_in = torch.cat(
             [
                 cos_seed[:, :, None],
@@ -549,10 +549,11 @@ class ClosedLoopKFRefinerV3(nn.Module):
         )  # [N, K, 10]
         birth_res = self.birth_mlp(birth_in).squeeze(-1)
 
-        base_track = keep_prev * logp_prev[:, :-1] + delta_track
+        base_track = logp_prev[:, :-1] + delta_track
         b_strength = empty_soft[None, :] * orphan_gate[None, :]
+        b_point = b_strength * (2.0 * orphan_compat).clamp(0.0, 1.0)
         birth_anchor = cand_clut[:, None].detach() - self.birth_margin
-        anchored_base = (1.0 - b_strength) * base_track + b_strength * torch.maximum(base_track, birth_anchor)
+        anchored_base = (1.0 - b_point) * base_track + b_point * torch.maximum(base_track, birth_anchor)
         cand_track = anchored_base + b_strength * (self.birth_scale * orphan_compat + birth_res)
 
         out_logits = torch.cat([cand_track, cand_clut[:, None]], dim=-1)

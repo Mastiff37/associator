@@ -1,6 +1,6 @@
 {
   "holder": "agent-2737dad9",
-  "heartbeat_utc": "2026-12-13T15:54:29Z",
+  "heartbeat_utc": "2026-12-13T16:04:58Z",
   "ttl_minutes": 30,
-  "task": "Phase 2F Chunk 1 (root 110061, ClosedLoopKFRefinerV3)"
+  "task": "Phase 2F-v2 Chunk 1 (root 110071, lr=1e-3, localized birth anchor)"
 }

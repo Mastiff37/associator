@@ -201,8 +201,8 @@ def main() -> None:
         prop_heads=prop_heads,
         d_slot=args.d_slot,
         slot_heads=4,
-        birth_scale_init=2.6,
-        birth_margin_init=1.0,
+        birth_scale_init=2.8,
+        birth_margin_init=1.45,
     )
 
     torch.manual_seed(args.root)
@@ -211,8 +211,8 @@ def main() -> None:
         prop_heads=prop_heads,
         d_slot=args.d_slot,
         slot_heads=4,
-        birth_scale_init=2.6,
-        birth_margin_init=1.0,
+        birth_scale_init=2.8,
+        birth_margin_init=1.45,
     )
     opt = torch.optim.AdamW(refiner.parameters(), lr=args.lr, weight_decay=1e-4)
     sched = build_scheduler(opt, args.warmup_steps, args.total_steps)
