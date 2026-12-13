@@ -734,16 +734,21 @@ def cold_start_loss_v4(
     # Direct same-car propagation graph supervision on real reports with >= 1 sibling
     prop_loss = aff_loss.new_zeros(())
     if n > 1 and (src >= 0).any():
-        prop_mean = out["prop_attn"].mean(dim=0)  # [N, N]
+        prop_a = out["prop_attn"]  # [H, N, N]
+        prop_mean = prop_a.mean(dim=0)  # [N, N]
         real_all = (src >= 0)[:, None] & (src >= 0)[None, :]
         same_all = (src[:, None] == src[None, :]) & real_all
         same_all.fill_diagonal_(False)
         has_sib = same_all.any(dim=-1)
         if has_sib.any():
-            p_same = (prop_mean[has_sib] * same_all[has_sib].to(prop_mean.dtype)).sum(dim=-1)
-            prop_loss = (-torch.log(p_same.clamp_min(1e-4))).mean()
+            same_f = same_all[has_sib].to(prop_mean.dtype)
+            p_same = (prop_mean[has_sib] * same_f).sum(dim=-1)
+            p_same_h = (prop_a[:, has_sib] * same_f[None]).sum(dim=-1)
+            prop_loss = 0.5 * (-torch.log(p_same.clamp_min(1e-4))).mean() + 0.5 * (
+                -torch.log(p_same_h.clamp_min(1e-4))
+            ).mean()
 
-    total = slot_total + 0.40 * real_loss + 0.85 * aff_loss + 0.15 * prop_loss
+    total = slot_total + 1.00 * real_loss + 1.10 * aff_loss + 0.50 * prop_loss
     metrics = dict(
         total=float(total.detach()),
         slot=float(slot_total.detach()),

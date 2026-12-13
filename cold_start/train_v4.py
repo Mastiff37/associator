@@ -245,7 +245,7 @@ def main():
             for k, v in m.items():
                 step_metrics[k] = step_metrics.get(k, 0.0) + v / float(n_reg)
 
-        grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0))
+        grad_norm = float(torch.nn.utils.clip_grad_norm_(model.parameters(), 4.0))
         optimizer.step()
         scheduler.step()
         step += 1
