@@ -1,6 +1,6 @@
 {
   "holder": "agent-2737dad9",
-  "heartbeat_utc": "2026-12-13T16:37:19Z",
+  "heartbeat_utc": "2026-12-13T16:42:00Z",
   "ttl_minutes": 30,
-  "task": "Phase 1F (V3e) Chunk 1 on root 99061: wake 8+ active slots + prop_attn supervision"
+  "task": "Phase 2G (ClosedLoopKFRefinerV2Plus) on root 110081: warm-start P2E-v2 + localized birth_anchor + coherent dir + 8p"
 }

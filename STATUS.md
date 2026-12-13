@@ -45,14 +45,15 @@
 | **M3B** | Phase 1D V3c (Slot 0 wake-up + `time_basis=3`) & Phase 2D (6-pass + `pass_cond` + `kin_slot`) | `runs/cold_start_phase1d_v3c/best.pt` + `runs/cold_start_phase2d/best.pt` | **COMPLETED** |
 | **M4B** | Phase 1E (`V3d` on `99051`) + Phase 2E-v2 (`ClosedLoopKFRefinerV2` on `110051`) | `runs/cold_start_phase1e_v3d/best.pt` + `runs/cold_start_phase2e_v2/best.pt` (`step=175`, `dev=9.3375`) | **COMPLETED (Plateaued `0.68–0.85` pur; superseded by M4C)** |
 | **M4C** | Phase 2F (`ClosedLoopKFRefinerV3`, `110071`): clutter-anchored multi-orphan birth, coherent directional KF, `dup_dom` | `cold_start/phase2f_refiner.py` + `train_phase2f.py` (`runs/cold_start_phase2f_v2`, `110071` `step=113`) | **EXPLORED (ablation `clutter=0.42` vs `0.55`)** |
-| **M4D** | Phase 1F (`V3e` on `99061`: live-slot orthogonal wake-up + `prop_attn` supervision) → `Phase 2E-v3` | `cold_start/train_v3e.py` (`runs/cold_start_phase1f`, `99061` in progress) | **IN PROGRESS** |
+| **M4D** | Phase 1F (`V3e` on `99061`: live-slot orthogonal wake-up + `prop_attn` supervision) | `cold_start/train_v3e.py` (`runs/cold_start_phase1f`, `99061` `step=84`) | **EXPLORED (marginal `prop_top15`; `V3d` remains best Phase 1)** |
+| **M4E** | Phase 2G (`ClosedLoopKFRefinerV2Plus` on `110081`, warm-started from `P2E-v2 best.pt`): localized birth anchor + coherent dir selector + 8p | `cold_start/phase2g_refiner.py` + `train_phase2g.py` (`runs/cold_start_phase2g`, `110081` allocated) | **IN PROGRESS** |
 | **E2E / M5** | Opaque-box Tiers 1–4 + Tier 5 adversarial audit & whole-project sign-off | `protected_manifest.json` + `tier1_features.py` (Tiers 2–4 pending) | **PARTIAL / PLANNED** |
 
 ## Disjoint Root Quick-Box (NEVER Reuse or Overlap Roots!)
 - **FROZEN Test Roots (read-only eval ONLY):** `77003` (3WAY Fix), `77004` (3WAY Vary-J), `88003` (MKV5 0–3 Fix), `88004` (MKV5 0–3 Vary-J), `99003` (MKV5 0–6 Fix), `99004` (MKV5 0–6 Vary-J).
 - **Dev / Plot Roots (non-training ONLY):** `77002`, `88002`, `99002`, `99005` (plots), `110002` (Phase 2 dev).
-- **SPENT / ALLOCATED Train Roots (DO NOT reuse):** `77001`, `88001`, `99001` (`V3a`), `99011` (`V3b`), `99021` (`P1D-a`), `99031` (`V3c`), `99041` (`V4` 191-step exploration), `99051` (`V3d` Phase 1E), `99061` (**ALLOCATED**: Phase 1F `V3e`, `runs/cold_start_phase1f`), `110001` (`P2A`), `110011` (`P2B`), `110021` (`P2C`), `110031` (`P2D`), `110041` (`P2E` 116-step `cscale=1.5` ablation), `110051` (`P2E-v2`, 175 steps), `110061` (`P2F-v1` 50-step ablation), `110071` (`P2F-v2` 113-step ablation).
-- **NEXT Safe Fresh Train Roots:** **`110081`** (`allocate_branch_root(110001, 8)`) for Phase 2 · **`99071`** (`allocate_branch_root(99001, 7)`) if another Phase 1 branch is ever needed.
+- **SPENT / ALLOCATED Train Roots (DO NOT reuse):** `77001`, `88001`, `99001` (`V3a`), `99011` (`V3b`), `99021` (`P1D-a`), `99031` (`V3c`), `99041` (`V4` 191-step exploration), `99051` (`V3d` Phase 1E), `99061` (`V3e` 84-step exploration), `110001` (`P2A`), `110011` (`P2B`), `110021` (`P2C`), `110031` (`P2D`), `110041` (`P2E` 116-step `cscale=1.5` ablation), `110051` (`P2E-v2`, 175 steps), `110061` (`P2F-v1` 50-step ablation), `110071` (`P2F-v2` 113-step ablation), `110081` (**ALLOCATED**: `P2G`, `runs/cold_start_phase2g`).
+- **NEXT Safe Fresh Train Roots:** **`110091`** (`allocate_branch_root(110001, 9)`) for Phase 2 · **`99071`** (`allocate_branch_root(99001, 7)`) if another Phase 1 branch is ever needed.
 
 ## Top 3 Next Priorities *(Full Details & CLI Commands in [HANDOFF.md §7](HANDOFF.md))*
 1. **Wake Slots 6–7 in Phase 1E (`root 99041`):** Phase 1D V3c currently uses 5/12 slots (`[0, 2, 3, 5, 7]`), capping initial 6-car separation at 5 slots (`60.4%` cov / `37.9%` pur on `n=6`).

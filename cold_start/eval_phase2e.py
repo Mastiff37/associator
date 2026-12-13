@@ -23,6 +23,7 @@ from markov_scene import MARKOV_EVAL_MOTION, markov_scene
 from model_v3 import load_phase1_checkpoint
 from phase2e_refiner import load_phase2_checkpoint, run_phase2e_pipeline
 from phase2f_refiner import load_phase2f_checkpoint, run_phase2f_pipeline
+from phase2g_refiner import load_phase2g_checkpoint, run_phase2g_pipeline
 from plot_checkin import plot_scene_checkin
 from roots import (
     PLOT_DOMAIN,
@@ -63,6 +64,9 @@ def main() -> None:
     if arch == "ClosedLoopKFRefinerV3":
         refiner, ck2 = load_phase2f_checkpoint(args.phase2_checkpoint)
         run_pipe = run_phase2f_pipeline
+    elif arch == "ClosedLoopKFRefinerV2Plus":
+        refiner, ck2 = load_phase2g_checkpoint(args.phase2_checkpoint)
+        run_pipe = run_phase2g_pipeline
     else:
         refiner, ck2 = load_phase2_checkpoint(args.phase2_checkpoint)
         run_pipe = run_phase2e_pipeline
@@ -156,7 +160,7 @@ def main() -> None:
     plot_root = args.plot_dir if args.plot_dir is not None else args.out_dir
     plot_root.mkdir(parents=True, exist_ok=True)
     plot_files = []
-    ver_tag = "Phase 2F" if arch == "ClosedLoopKFRefinerV3" else "Phase 2E"
+    ver_tag = "Phase 2F" if arch == "ClosedLoopKFRefinerV3" else ("Phase 2G" if arch == "ClosedLoopKFRefinerV2Plus" else "Phase 2E")
 
     def render_case(d, motion, stem, title):
         reports, raw, _, _, _, _, sigmas, _ = d
