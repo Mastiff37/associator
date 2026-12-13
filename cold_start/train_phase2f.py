@@ -78,7 +78,7 @@ def phase2f_unrolled_loss(
     for p, lg in enumerate(pass_logits):
         frac = p / float(denom)
         cw = clutter_start + (clutter_end - clutter_start) * frac
-        l_p, _ = slot_set_loss_v3(lg, src, clutter_weight=cw)
+        l_p = slot_set_loss_v3(lg, src, clutter_weight=cw)
         total = total + weights[p] * l_p
         per_pass[f"p{p + 1}"] = float(l_p.detach())
     return total, per_pass
